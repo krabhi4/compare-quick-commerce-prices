@@ -1,6 +1,8 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef } from 'react'
+import type { Ask } from '../hooks/useAsk'
 
 interface SearchBarProps {
+  ask: Ask
   onSearch: (query: string, pin: string) => void
   loading: boolean
   currentPin: string
@@ -11,6 +13,7 @@ interface SearchBarProps {
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
+  ask,
   onSearch,
   loading,
   currentPin,
@@ -19,9 +22,17 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   detectingLocation,
   locationError,
 }) => {
-  const [query, setQuery] = useState('')
-  const [pin, setPin] = useState(currentPin)
-  const [editingPin, setEditingPin] = useState(false)
+  const { query, setQuery, pin, setPin, editingPin, setEditingPin } = ask
+  const pinField = useRef<HTMLInputElement>(null)
+  const changePin = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(editingPin)
+
+  useEffect(() => {
+    if (wasEditing.current === editingPin) return
+    wasEditing.current = editingPin
+    if (editingPin) pinField.current?.select()
+    else changePin.current?.focus()
+  }, [editingPin])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -37,12 +48,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-3">
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-        <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1.5">
-          <label htmlFor="q" className="label">
-            Grocery item
-          </label>
+    <>
+      <form onSubmit={submit} className="ask">
+        <label htmlFor="q">Grocery item</label>
+        <div className="ask-pair">
           <input
             id="q"
             type="search"
@@ -51,47 +60,36 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             placeholder="milk, atta, eggs, amul butter"
             disabled={loading}
             autoComplete="off"
-            className="field w-full"
+            className="field"
           />
+          <button type="submit" disabled={loading} aria-busy={loading}>
+            {loading ? 'Reading…' : 'Read prices'}
+          </button>
         </div>
-        <button
-          type="submit"
-          disabled={loading}
-          aria-busy={loading}
-          className="btn min-w-32"
-        >
-          {loading ? 'Reading…' : 'Read prices'}
-        </button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="pin" data-editing={editingPin || undefined}>
         {editingPin ? (
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <label htmlFor="pin" className="label">
-              Pincode
-            </label>
+          <>
+            <label htmlFor="pin">Pincode</label>
             <input
+              ref={pinField}
               id="pin"
               inputMode="numeric"
               maxLength={6}
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-              onKeyDown={(e) => e.key === 'Enter' && savePin()}
-              className="field w-28 tabular-nums"
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                savePin()
+              }}
+              className="field"
             />
-            <button
-              type="button"
-              onClick={savePin}
-              disabled={pin.length !== 6}
-              className="link"
-            >
+            <button type="button" onClick={savePin} disabled={pin.length !== 6} className="link">
               Set
             </button>
-            <button
-              type="button"
-              onClick={() => setEditingPin(false)}
-              className="link"
-            >
+            <button type="button" onClick={() => setEditingPin(false)} className="link">
               Cancel
             </button>
             <button
@@ -102,12 +100,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             >
               {detectingLocation ? 'Locating…' : 'Use my location'}
             </button>
-          </span>
+          </>
         ) : (
-          <span className="flex items-center gap-3">
-            <span className="label">Pincode</span>
-            <span className="font-medium tabular-nums text-ink">{currentPin}</span>
+          <>
+            <span>Pincode</span>
+            <b>{currentPin}</b>
             <button
+              ref={changePin}
               type="button"
               onClick={() => {
                 setPin(currentPin)
@@ -117,11 +116,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             >
               Change
             </button>
-          </span>
+          </>
         )}
 
-        {locationError && <span className="text-sm text-error">{locationError}</span>}
+        {locationError && (
+          <p role="alert" className="fault">
+            {locationError}
+          </p>
+        )}
       </div>
-    </div>
+    </>
   )
 }
