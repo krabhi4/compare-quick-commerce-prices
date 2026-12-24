@@ -1,6 +1,11 @@
-import React, { useState, useEffect } from 'react'
-import { formatDate } from '../utils/format'
-import { PriceChart } from '../components/PriceChart'
+import React, { useState, useEffect, useRef } from 'react'
+import { formatDate, formatName } from '../utils/format'
+import { PLATFORM_ORDER } from '../utils/normalize'
+import { useNarrow, useViewportWidth } from '../hooks/useViewportWidth'
+import { splitFill } from '../utils/stores'
+import { StoreDiscs, StoreTag } from '../components/Disc'
+import { TrendPanel } from '../components/TrendPanel'
+import { trendControls } from '../utils/trend'
 
 interface TrackedProduct {
   id: number
@@ -15,12 +20,22 @@ interface TrackedProduct {
   updated_at: string
 }
 
+const COLUMN = 236
+
+const inShelves = <T,>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size)
+  )
+
 export const HistoryPage: React.FC = () => {
   const [products, setProducts] = useState<TrackedProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const viewport = useViewportWidth()
+  const narrow = useNarrow()
+  const pressedRef = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -50,92 +65,115 @@ export const HistoryPage: React.FC = () => {
       p.brand?.toLowerCase().includes(term)
   )
   const unique = Array.from(new Map(matched.map((p) => [p.normalized_name, p])).values())
+  const storesOf = (name: string) =>
+    PLATFORM_ORDER.filter((key) =>
+      products.some((p) => p.normalized_name === name && p.platform === key)
+    )
+
+  const perShelf = narrow ? 1 : Math.max(3, Math.floor(viewport / COLUMN))
+  const shelfStyle = { '--per-shelf': perShelf } as React.CSSProperties
+
+  const tile = (product: TrackedProduct) => {
+    const isOpen = open === product.normalized_name
+    const stores = storesOf(product.normalized_name)
+    return (
+      <li key={product.normalized_name}>
+        <button
+          type="button"
+          onClick={() => {
+            pressedRef.current = !isOpen
+            setOpen(isOpen ? null : product.normalized_name)
+          }}
+          {...trendControls(isOpen)}
+          className={isOpen ? 'tracked-item on-wine' : 'tracked-item'}
+        >
+          <span
+            className="disc tracked-photo"
+            style={{ '--fill': splitFill(stores) } as React.CSSProperties}
+          >
+            <span className="tracked-plate">
+              {product.image_url && (
+                <img src={product.image_url} alt="" width={96} height={96} loading="lazy" />
+              )}
+            </span>
+          </span>
+          <span className="tracked-name" title={product.normalized_name}>
+            {formatName(product.normalized_name)}
+          </span>
+          <span className="tracked-meta">
+            {product.brand && <span className="brand">{product.brand}, </span>}
+            {product.quantity && `${product.quantity}, `}
+            <span className="tracked-time">
+              updated {product.updated_at ? formatDate(product.updated_at) : 'unknown'}
+            </span>
+          </span>
+          <span className="tracked-stores">
+            {stores.map((key) => (
+              <StoreTag key={key} store={key} />
+            ))}
+          </span>
+          <span className="link">{isOpen ? 'Close' : 'Trend'}</span>
+        </button>
+      </li>
+    )
+  }
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+    <section className="tracked">
+      <div className="heading">
         <h2>Tracked items</h2>
-        <label className="flex flex-col gap-1.5">
-          <span className="label">Filter</span>
+        <label className="filter">
+          <span>Filter</span>
           <input
             type="search"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="brand or item"
-            className="field w-60"
+            className="field"
           />
         </label>
       </div>
 
-      {error && <p className="text-error">{error}</p>}
-
-      {loading ? (
-        <div aria-busy="true" className="flex flex-col gap-4">
-          <p className="label">Reading snapshots…</p>
-          <div className="flex flex-col border-t-2 border-rule-ink">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3 border-b border-rule py-4">
-              <span className="size-12 shrink-0 bg-paper-2" />
-              <span className="h-4 w-56 max-w-full bg-paper-2" />
-            </div>
-          ))}
-          </div>
+      {loading || unique.length === 0 ? (
+        <div aria-busy={loading} className="notice-discs tracked-none">
+          {loading ? (
+            <p>Reading snapshots…</p>
+          ) : error ? (
+            <p role="alert" className="fault">
+              {error}
+            </p>
+          ) : (
+            <p>
+              {products.length === 0
+                ? 'Nothing is tracked yet. Each search records the prices it reads.'
+                : `No tracked item matches ${filter}.`}
+            </p>
+          )}
+          <StoreDiscs stores={PLATFORM_ORDER} reading={loading} />
         </div>
-      ) : unique.length === 0 ? (
-        <p className="border-t-2 border-rule-ink pt-4 text-muted">
-          {products.length === 0
-            ? 'Nothing is tracked yet. Each search records the prices it reads.'
-            : `No tracked item matches ${filter}.`}
-        </p>
       ) : (
-        <ul className="m-0 flex list-none flex-col border-t-2 border-rule-ink p-0">
-          {unique.map((product) => {
-            const isOpen = open === product.normalized_name
-            return (
-              <li key={product.normalized_name} className="border-b border-rule">
-                <button
-                  type="button"
-                  onClick={() => setOpen(isOpen ? null : product.normalized_name)}
-                  aria-expanded={isOpen}
-                  className="group flex w-full items-center gap-4 py-4 text-left"
-                >
-                  {product.image_url ? (
-                    <img
-                      src={product.image_url}
-                      alt=""
-                      width={48}
-                      height={48}
-                      loading="lazy"
-                      className="size-12 shrink-0 bg-plate object-contain p-0.5"
-                    />
-                  ) : (
-                    <span className="size-12 shrink-0 bg-paper-2" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 font-medium">{product.normalized_name}</span>
-                    <span className="mt-0.5 block text-sm text-muted">
-                      {[
-                        product.brand,
-                        product.quantity,
-                        `updated ${product.updated_at ? formatDate(product.updated_at) : 'unknown'}`,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-medium text-ink-2 underline decoration-muted decoration-1 underline-offset-4 transition-colors group-hover:decoration-accent">
-                    {isOpen ? 'Close' : 'Trend'}
-                  </span>
-                </button>
-                {isOpen && (
-                  <div className="bg-paper-2 px-4">
-                    <PriceChart productName={product.normalized_name} />
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <div>
+          {inShelves(unique, perShelf).flatMap((shelf, i) => [
+            <ul
+              key={`shelf-${i}`}
+              className="shelf"
+              data-band={i % 2 === 0 || undefined}
+              style={shelfStyle}
+            >
+              {shelf.map(tile)}
+            </ul>,
+            ...(open && shelf.some((p) => p.normalized_name === open)
+              ? [
+                  <TrendPanel
+                    key={`trend-${open}`}
+                    productName={open}
+                    pressedRef={pressedRef}
+                    onClose={() => setOpen(null)}
+                  />,
+                ]
+              : []),
+          ])}
+        </div>
       )}
     </section>
   )

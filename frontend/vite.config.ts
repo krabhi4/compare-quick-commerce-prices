@@ -14,8 +14,8 @@ export default defineConfig({
         short_name: 'QuickCompare',
         description:
           'Live prices from Blinkit, Zepto, Instamart, Flipkart Minutes and BigBasket Now, side by side for one pincode.',
-        theme_color: '#f4f0e6',
-        background_color: '#f4f0e6',
+        theme_color: '#3a020e',
+        background_color: '#4c121c',
         display: 'standalone',
         start_url: '/',
         icons: [

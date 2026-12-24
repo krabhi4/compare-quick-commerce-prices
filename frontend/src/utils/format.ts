@@ -12,6 +12,10 @@ export function formatAmount(price: number): string {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(safePrice)
 }
 
+export function formatName(name: string): string {
+  return name.replace(/(\d) (?=(?:g|kg|ml|l)\b)/gi, '$1\u00a0')
+}
+
 export function formatEta(eta?: string | null): string {
   if (!eta || typeof eta !== 'string') return ''
   const text = eta.trim().toLowerCase()

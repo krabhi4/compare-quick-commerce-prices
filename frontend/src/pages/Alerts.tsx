@@ -1,13 +1,21 @@
 import React, { useState } from 'react'
-import { useAlerts } from '../hooks/useAlerts'
-import { formatAmount, formatDate } from '../utils/format'
+import { useAlerts, type Alert } from '../hooks/useAlerts'
+import { useNarrow, useViewportWidth } from '../hooks/useViewportWidth'
+import { Disc, Dot } from '../components/Disc'
+import { formatDate, formatName } from '../utils/format'
 import { PLATFORM_INFO, PLATFORM_ORDER } from '../utils/normalize'
+import { discDiameter, discUnit, layoutTiers } from '../utils/discs'
+import { splitFill } from '../utils/stores'
 
 interface AlertsPageProps {
   currentPin: string
   initialQuery?: string
   initialPrice?: number
 }
+
+const FACTS = ['Store', 'Pincode', 'Checked']
+
+const targetOf = (alert: Alert) => alert.target_price
 
 export const AlertsPage: React.FC<AlertsPageProps> = ({
   currentPin,
@@ -23,6 +31,8 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({
   const pin = pinDraft ?? currentPin
   const [platform, setPlatform] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const viewport = useViewportWidth()
+  const narrow = useNarrow()
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -45,19 +55,93 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({
     }
   }
 
-  return (
-    <section className="flex flex-col gap-12">
-      <form onSubmit={submit} className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <h2>Watch a price</h2>
-          <p className="text-muted">
-            The backend rechecks these on its own. It sends no notifications, so check back here.
+  const watch = (alert: Alert, diameter: number, column?: number) => {
+    const stores = alert.platform ? [alert.platform] : PLATFORM_ORDER
+    const facts = [
+      <>
+        <Dot stores={stores} />
+        {alert.platform ? (PLATFORM_INFO[alert.platform]?.name ?? alert.platform) : 'any store'}
+      </>,
+      alert.pin,
+      alert.last_checked ? formatDate(alert.last_checked) : 'not yet checked',
+    ]
+    return (
+      <li
+        key={alert.id}
+        className="item watch"
+        style={{ '--column': column } as React.CSSProperties}
+      >
+        <div className="item-who">
+          <h3 title={alert.product_query}>{formatName(alert.product_query)}</h3>
+        </div>
+        <div className="item-disc">
+          <Disc label="Under" amount={alert.target_price} diameter={diameter} stores={stores} />
+        </div>
+        <div className="item-acts">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => removeAlert(alert.id)}
+            className="link"
+          >
+            Stop
+          </button>
+        </div>
+        {facts.map((fact, i) => (
+          <p key={FACTS[i]} className="fact" style={{ '--slot': i + 1 } as React.CSSProperties}>
+            <span className="cell-store">{FACTS[i]}</span>
+            <span>{fact}</span>
           </p>
+        ))}
+      </li>
+    )
+  }
+
+  const renderWatches = () => {
+    if (narrow) {
+      const unit = discUnit(alerts.map(targetOf), Math.min(144, viewport * 0.36))
+      return <ul>{alerts.map((a) => watch(a, discDiameter(a.target_price, unit)))}</ul>
+    }
+    return layoutTiers(alerts, viewport, {
+      amountOf: targetOf,
+      captionLines: () => 0,
+      rows: FACTS.length,
+      columnMin: 188,
+    }).map((tier) => (
+      <ul
+        key={tier.placed[0].item.id}
+        className="tier"
+        data-even={tier.even || undefined}
+        style={tier.style}
+      >
+        {FACTS.map((label, i) => (
+          <li
+            key={label}
+            aria-hidden="true"
+            className="band"
+            style={{ '--slot': i + 1 } as React.CSSProperties}
+          >
+            {label}
+          </li>
+        ))}
+        {tier.placed.map((p, i) => watch(p.item, p.diameter, i + 2))}
+      </ul>
+    ))
+  }
+
+  return (
+    <section className="alerts">
+      <form onSubmit={submit} className="watch-form">
+        <div className="heading">
+          <div>
+            <h2>Watch a price</h2>
+            <p>The backend rechecks these on its own. It sends no notifications, so check back here.</p>
+          </div>
         </div>
 
-        <div className="grid gap-x-6 gap-y-4 border-t-2 border-rule-ink pt-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <label className="flex flex-col gap-1.5">
-            <span className="label">Item</span>
+        <div className="watch-fields">
+          <label>
+            <span>Item</span>
             <input
               required
               value={query}
@@ -67,8 +151,8 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="label">Under (₹)</span>
+          <label>
+            <span>Under (₹)</span>
             <input
               required
               type="number"
@@ -77,29 +161,25 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({
               value={targetPrice}
               onChange={(e) => setTargetPrice(e.target.value)}
               placeholder="25"
-              className="field tabular-nums"
+              className="field"
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="label">Pincode</span>
+          <label>
+            <span>Pincode</span>
             <input
               required
               inputMode="numeric"
               maxLength={6}
               value={pin}
               onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, ''))}
-              className="field tabular-nums"
+              className="field"
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="label">Store</span>
-            <select
-              value={platform}
-              onChange={(e) => setPlatform(e.target.value)}
-              className="field"
-            >
+          <label>
+            <span>Store</span>
+            <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="field">
               <option value="">Any store</option>
               {PLATFORM_ORDER.map((key) => (
                 <option key={key} value={key}>
@@ -108,56 +188,34 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({
               ))}
             </select>
           </label>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-4">
           <button type="submit" disabled={submitting} aria-busy={submitting} className="btn">
             {submitting ? 'Saving…' : 'Start watching'}
           </button>
-          {error && <p className="text-sm text-error">{error}</p>}
         </div>
+
+        {error && (
+          <p role="alert" className="fault">
+            {error}
+          </p>
+        )}
       </form>
 
-      <div className="flex flex-col">
-        <h3 className="max-w-none border-b-2 border-rule-ink pb-2">
-          Watching{alerts.length > 0 && ` (${alerts.length})`}
-        </h3>
-
-        {loading ? (
-          <p className="label pt-4">Reading…</p>
-        ) : alerts.length === 0 ? (
-          <p className="pt-4 text-muted">You are not watching anything yet.</p>
+      <div className="watching">
+        <h3 className="watching-title">Watching{alerts.length > 0 && ` (${alerts.length})`}</h3>
+        {alerts.length === 0 ? (
+          <div className="watching-none">
+            <div
+              className="disc"
+              data-hollow={!loading || undefined}
+              data-reading={loading || undefined}
+              style={{ '--fill': splitFill(PLATFORM_ORDER) } as React.CSSProperties}
+            >
+              {loading ? <p>Reading…</p> : !error && <p>You are not watching anything yet.</p>}
+            </div>
+          </div>
         ) : (
-          <ul className="m-0 flex list-none flex-col p-0">
-            {alerts.map((alert) => (
-              <li key={alert.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-rule py-4">
-                <span className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-                  <span className="line-clamp-2 font-medium">{alert.product_query}</span>
-                  <span className="mt-0.5 block text-sm text-muted">
-                    {[
-                      alert.platform ? PLATFORM_INFO[alert.platform]?.name : 'any store',
-                      alert.pin,
-                      alert.last_checked ? `checked ${formatDate(alert.last_checked)}` : 'not yet checked',
-                    ].join(', ')}
-                  </span>
-                </span>
-
-                <span className="flex shrink-0 items-baseline gap-2">
-                  <span className="label">Under</span>
-                  <span className="figure text-lg text-ink">{formatAmount(alert.target_price)}</span>
-                </span>
-
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => removeAlert(alert.id)}
-                  className="link ml-auto sm:ml-0"
-                >
-                  Stop
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="board">{renderWatches()}</div>
         )}
       </div>
     </section>

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import {
   ResponsiveContainer,
   LineChart,
@@ -6,48 +6,138 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  Legend,
   CartesianGrid,
+  type TooltipContentProps,
 } from 'recharts'
 import { useHistory, type PriceHistoryItem } from '../hooks/useHistory'
 import { formatPrice, formatAmount, formatDate } from '../utils/format'
 import { PLATFORM_INFO, PLATFORM_ORDER } from '../utils/normalize'
+import { splitStops, storeColour } from '../utils/stores'
+import { Dot } from './Disc'
 
-const DASHES = ['0', '6 3', '2 3', '9 3 2 3', '4 2']
-const SERIES = [1, 2, 3, 4, 5].map((n) => `var(--color-series-${n})`)
+const DASHES = ['0', '9 5', '3 4', '14 4 3 4', '6 3']
 
-const INK = 'var(--color-ink)'
-const MUTED = 'var(--color-muted)'
-const RULE = 'var(--color-rule)'
-const PAPER = 'var(--color-paper)'
-const TICK = { fontSize: 12, fill: MUTED, fontFamily: 'var(--font-outlier)' }
+const dashOf = (platform: string) => DASHES[PLATFORM_ORDER.indexOf(platform)] ?? '0'
 
-export const PriceChart: React.FC<{ productName: string }> = ({ productName }) => {
+const TICK = { fontSize: 14, fill: 'var(--color-ink-2)', fontFamily: 'var(--font-body)' }
+
+type Row = { at: number; time: string } & Record<string, number | string>
+
+const tiedAt = (row: Row, platform: string): string[] =>
+  PLATFORM_ORDER.filter((key) => Number.isFinite(row[key]) && row[key] === row[platform])
+
+const tieId = (stores: readonly string[]) => `tie-${stores.join('-')}`
+
+interface PointProps {
+  cx?: number
+  cy?: number
+  payload?: Row
+  platform: string
+  grow?: number
+  priced?: boolean
+}
+
+const Point: React.FC<PointProps> = ({ cx, cy, payload, platform, grow = 0, priced = false }) => {
+  if (cx === undefined || cy === undefined || !payload || !Number.isFinite(payload[platform])) {
+    return null
+  }
+  const tied = tiedAt(payload, platform)
+  const radius = (tied.length > 1 ? 7 : 5.5) + grow
+  return (
+    <g>
+      <circle
+        cx={cx}
+        cy={cy}
+        r={radius}
+        fill={tied.length > 1 ? `url(#${tieId(tied)})` : storeColour(platform)}
+        stroke="var(--color-wine)"
+        strokeWidth={2}
+      />
+      {priced && (
+        <text x={cx + radius + 8} y={cy + 6} className="point-price">
+          {formatAmount(Number(payload[platform]))}
+        </text>
+      )}
+    </g>
+  )
+}
+
+const Readout = ({ active, payload }: TooltipContentProps) => {
+  const row = payload?.[0]?.payload as Row | undefined
+  return (
+    <div role="status" aria-live="assertive">
+      {active && row && (
+        <div className="readout">
+          <p>{row.time}</p>
+          <ul>
+            {PLATFORM_ORDER.filter((key) => Number.isFinite(row[key])).map((key) => (
+              <li key={key}>
+                <Dot stores={[key]} />
+                <b>{formatPrice(Number(row[key]))}</b>
+                {PLATFORM_INFO[key]?.name ?? key}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface PriceChartProps {
+  productName: string
+  onSettled: () => void
+}
+
+export const PriceChart: React.FC<PriceChartProps> = ({ productName, onSettled }) => {
   const { history, loading, error } = useHistory(productName)
 
+  useEffect(() => {
+    if (!loading) onSettled()
+  }, [loading, onSettled])
+
   if (loading) {
-    return <p className="label py-6">Reading snapshots…</p>
+    return <p className="note">Reading snapshots…</p>
   }
 
   if (error) {
-    return <p className="py-6 text-error">{error}</p>
+    return (
+      <p role="alert" className="fault">
+        {error}
+      </p>
+    )
   }
 
   const safeHistory = Array.isArray(history) ? history : []
   if (safeHistory.length === 0) {
-    return <p className="py-6 text-muted">This item has no snapshots yet.</p>
+    return <p className="note">This item has no snapshots yet.</p>
   }
 
-  const rows: Record<string, Record<string, number | string>> = {}
+  const rows: Record<string, Row> = {}
   safeHistory.forEach((item: PriceHistoryItem) => {
-    const key = formatDate(item.scraped_at)
-    rows[key] ??= { time: key }
-    rows[key][item.platform] = item.price
+    const time = formatDate(item.scraped_at)
+    rows[time] ??= { at: new Date(item.scraped_at).getTime(), time }
+    rows[time][item.platform] = item.price
   })
   const data = Object.values(rows).reverse()
 
   const seen = PLATFORM_ORDER.filter((p) => safeHistory.some((h) => h.platform === p))
   const prices = safeHistory.map((h) => h.price).filter((p) => Number.isFinite(p))
+
+  const ties = new Map(
+    data
+      .flatMap((row) => seen.filter((p) => Number.isFinite(row[p])).map((p) => tiedAt(row, p)))
+      .filter((stores) => stores.length > 1)
+      .map((stores) => [tieId(stores), stores])
+  )
+
+  const once = data.length === 1
+  const floor = Math.floor(Math.min(...prices)) - 1
+  const ceiling = Math.ceil(Math.max(...prices)) + 1
+  const onceTicks =
+    ceiling - floor <= 6
+      ? Array.from({ length: ceiling - floor + 1 }, (_, i) => floor + i)
+      : Array.from(new Set(prices)).sort((a, b) => a - b)
 
   const stats: [string, number][] = [
     ['Low', prices.reduce((a, c) => Math.min(a, c), prices[0] ?? 0)],
@@ -56,76 +146,101 @@ export const PriceChart: React.FC<{ productName: string }> = ({ productName }) =
   ]
 
   return (
-    <div className="flex flex-col gap-4 py-5">
-      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
-        {stats.map(([label, value], i) => (
-          <span key={label} className="flex items-baseline gap-2">
-            <span className="label">{label}</span>
-            <span className={`figure text-lg text-ink ${i === 0 ? 'font-medium' : ''}`}>
-              {formatAmount(value)}
-            </span>
-          </span>
-        ))}
-        <span className="ml-auto text-sm text-muted">
+    <div className="chart">
+      <div className="chart-stats">
+        <dl>
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{formatAmount(value)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>
           {history.length} {history.length === 1 ? 'snapshot' : 'snapshots'}
-        </span>
+        </p>
       </div>
 
-      <div className="h-56 w-full">
+      <div className="chart-plot" data-once={once || undefined}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid stroke={RULE} vertical={false} />
+          <LineChart data={data} margin={{ top: 12, right: 24, left: 0, bottom: 0 }}>
+            <defs>
+              {Array.from(ties, ([id, stores]) => (
+                <linearGradient key={id} id={id}>
+                  {splitStops(stores).map(([colour, offset], i) => (
+                    <stop key={i} offset={`${offset}%`} stopColor={colour} />
+                  ))}
+                </linearGradient>
+              ))}
+            </defs>
+            <CartesianGrid stroke="var(--color-wine-2)" vertical={false} />
             <XAxis
-              dataKey="time"
-              stroke={MUTED}
+              dataKey="at"
+              type="number"
+              scale="time"
+              domain={['dataMin', 'dataMax']}
+              ticks={data.map((row) => row.at)}
+              tickFormatter={(at: number) => formatDate(new Date(at).toISOString())}
+              interval="preserveStartEnd"
+              minTickGap={28}
               tick={TICK}
               tickLine={false}
-              axisLine={{ stroke: RULE }}
-              padding={{ left: 56, right: 56 }}
+              axisLine={false}
+              tickMargin={10}
+              padding={{ left: 28, right: 28 }}
             />
             <YAxis
-              stroke={MUTED}
+              width={52}
               tick={TICK}
               tickFormatter={(v) => `${v}`}
               tickLine={false}
               axisLine={false}
-              domain={['auto', 'auto']}
+              allowDecimals={false}
+              domain={once ? [floor, ceiling] : ['auto', 'auto']}
+              ticks={once ? onceTicks : undefined}
             />
             <Tooltip
-              contentStyle={{
-                background: PAPER,
-                border: `1px solid ${INK}`,
-                borderRadius: 0,
-                fontSize: 14,
-                fontFamily: 'var(--font-body)',
-                color: INK,
-              }}
-              formatter={(value: unknown) => {
-                const num = Number(value)
-                return Number.isFinite(num) ? formatPrice(num) : '—'
-              }}
+              content={Readout}
+              cursor={{ stroke: 'var(--color-ink-2)', strokeWidth: 1 }}
+              isAnimationActive={false}
             />
-            <Legend
-              wrapperStyle={{ fontSize: 14, paddingTop: 8 }}
-              iconType="plainline"
-              formatter={(value) => <span style={{ color: INK }}>{value}</span>}
-            />
-            {seen.map((platform, i) => (
+            {seen.map((platform) => (
               <Line
                 key={platform}
                 type="linear"
                 dataKey={platform}
                 name={PLATFORM_INFO[platform]?.name ?? platform}
-                stroke={SERIES[i % SERIES.length]}
-                strokeWidth={2}
-                strokeDasharray={DASHES[i % DASHES.length]}
-                dot={false}
-                activeDot={{ r: 3, fill: INK, stroke: 'none' }}
+                stroke={storeColour(platform)}
+                strokeWidth={2.5}
+                strokeDasharray={dashOf(platform)}
+                dot={({ key, ...point }) => <Point key={key} {...point} platform={platform} grow={once ? 4 : 0} priced={once} />}
+                activeDot={({ key, ...point }) => <Point key={key} {...point} platform={platform} grow={once ? 4 : 3} priced={once} />}
+                isAnimationActive={false}
               />
             ))}
           </LineChart>
         </ResponsiveContainer>
       </div>
+
+      <ul aria-label="Stores in this chart" className="chart-key">
+        {seen.map((platform) => (
+          <li key={platform}>
+            <svg aria-hidden="true" width="56" height="14" viewBox="0 0 56 14">
+              <line
+                x1="0"
+                x2="56"
+                y1="7"
+                y2="7"
+                stroke={storeColour(platform)}
+                strokeWidth={2.5}
+                strokeDasharray={dashOf(platform)}
+              />
+              <circle cx="28" cy="7" r="5.5" fill={storeColour(platform)} />
+            </svg>
+            {PLATFORM_INFO[platform]?.name ?? platform}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

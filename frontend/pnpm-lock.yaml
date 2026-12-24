@@ -188,13 +188,10 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/hanken-grotesk':
+      '@fontsource-variable/anek-latin':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/dm-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/libre-caslon-display':
+      '@fontsource-variable/imbue':
         specifier: ^5.3.1
         version: 5.3.1
       clsx:
@@ -756,14 +753,11 @@ packages:
     resolution: {integrity: sha512-Vj1jF3cPfxg7OAfoI7QnVKLoILlm2JF9pnVHrX8qx7AHMiYWT+NDAA7jChlNgRS4WTLc/fD1lXLmPixluj+3Gg==}
     engines: {node: '>=6.9.0'}
 
-  '@fontsource-variable/hanken-grotesk@5.3.1':
-    resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
+  '@fontsource-variable/anek-latin@5.3.1':
+    resolution: {integrity: sha512-lDmFd9E4p4hd9d7gB/2MTGTHrXElLiT/uJQ/tVaBCGjA7A95l00i3DusqIStikvd+f7+J3cvwIMEwa1JXT51Yw==}
 
-  '@fontsource/dm-mono@5.3.1':
-    resolution: {integrity: sha512-yoXra+9ITIeHYnFfAxL99LyS3kbDsELwTDeO4V4S9NejRdZotGggEz40tr/a6zg0CO/pvLqw1FoySRgicng6Wg==}
-
-  '@fontsource/libre-caslon-display@5.3.1':
-    resolution: {integrity: sha512-5Nc28Fl9cfQ88xfA0WxKARu708b+TNDLxMwBRG+9dVh+Hg520FG3U1K2aBnT8TKR9G8YJIaWd1sxFOtkLKlNiA==}
+  '@fontsource-variable/imbue@5.3.1':
+    resolution: {integrity: sha512-sfHpmhFfqpE/fN+A+IReSXkaKQDx9MgT2cyjJjjLmanxnQLweaLqT5FFwOrcUP527WWF4JYGvezBku6khyCHzg==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -3335,11 +3329,9 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@fontsource-variable/hanken-grotesk@5.3.1': {}
+  '@fontsource-variable/anek-latin@5.3.1': {}
 
-  '@fontsource/dm-mono@5.3.1': {}
-
-  '@fontsource/libre-caslon-display@5.3.1': {}
+  '@fontsource-variable/imbue@5.3.1': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 

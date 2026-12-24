@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useSearch } from './hooks/useSearch'
 import { useLocation } from './hooks/useLocation'
+import { useAsk } from './hooks/useAsk'
 import { SearchBar } from './components/SearchBar'
 import { ResultsPage } from './pages/Results'
 import { AlertsPage } from './pages/Alerts'
@@ -31,6 +32,7 @@ export const App: React.FC = () => {
   const [mode, setMode] = useState<Mode>(readMode)
   const [alertPreset, setAlertPreset] = useState<{ query: string; price: number } | null>(null)
 
+  const ask = useAsk()
   const { results, loading, error, isCached, lastQuery, executeSearch } = useSearch()
   const {
     location,
@@ -64,90 +66,106 @@ export const App: React.FC = () => {
     }
   }, [mode])
 
+  const showBoard = results.length > 0 || loading || Boolean(lastQuery) || Boolean(error)
+  const leftHome = useRef(false)
+
+  useEffect(() => {
+    if (loading || !leftHome.current) return
+    leftHome.current = false
+    if (document.activeElement && document.activeElement !== document.body) return
+    const next = results.length > 0 ? '[data-results-heading]' : '#q'
+    document.querySelector<HTMLElement>(next)?.focus({ preventScroll: true })
+  }, [loading, results])
+
+  const goTo = (tab: ActiveTab) => {
+    if (tab !== 'board') ask.setEditingPin(false)
+    setActiveTab(tab)
+  }
+
   const handleSearch = (query: string, pin: string) => {
+    if (!showBoard) leftHome.current = true
     setActiveTab('board')
     executeSearch(query, pin, [], location.lat, location.lon)
   }
 
   const openAlert = (productName: string, currentPrice: number) => {
     setAlertPreset({ query: productName, price: currentPrice })
-    setActiveTab('alerts')
+    goTo('alerts')
   }
 
-  const showBoard = results.length > 0 || loading || Boolean(lastQuery) || Boolean(error)
+  const searchBar = (
+    <SearchBar
+      ask={ask}
+      onSearch={handleSearch}
+      loading={loading}
+      currentPin={location.pin}
+      onUpdatePin={(pin) => updateLocation(pin)}
+      onDetectLocation={detectLocation}
+      detectingLocation={detectingLocation}
+      locationError={locationError}
+    />
+  )
+
+  const quickSearch = (query: string) => {
+    ask.setQuery(query)
+    handleSearch(query, location.pin)
+  }
+
+  const announcement = loading
+    ? `Reading ${lastQuery}`
+    : results.length > 0
+      ? `${results.length} ${results.length === 1 ? 'match' : 'matches'} for ${lastQuery}`
+      : ''
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b-2 border-rule-ink">
-        <div className="mx-auto flex w-full max-w-(--container) flex-wrap items-end justify-between gap-x-8 gap-y-1 px-(--gutter) pt-5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('board')}
-            className="wordmark pb-3 transition-colors hover:text-accent"
-          >
-            QuickCompare
-          </button>
+    <div className="shell">
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <header className="strip on-wine">
+        <button type="button" onClick={() => goTo('board')} className="wordmark">
+          QuickCompare
+        </button>
 
-          <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-            <nav aria-label="Screens" className="flex items-end gap-6">
-              {TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  aria-current={activeTab === tab.id ? 'page' : undefined}
-                  className="tab"
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
+        <nav aria-label="Screens" className="tabs">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => goTo(tab.id)}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
 
-            <label className="mb-1.5 flex items-center gap-2">
-              <span className="label">Theme</span>
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as Mode)}
-                className="field min-h-8 text-sm"
-              >
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </select>
-            </label>
-          </div>
-        </div>
+        {activeTab === 'board' && showBoard && searchBar}
+
+        <label className="theme">
+          <span>Theme</span>
+          <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
       </header>
 
-      <main className="mx-auto flex w-full max-w-(--container) flex-1 flex-col gap-10 px-(--gutter) pt-10 pb-24">
-        {activeTab === 'board' && (
-          <>
-            {!showBoard && <h2>Live grocery prices for one pincode</h2>}
-
-            <SearchBar
-              onSearch={handleSearch}
+      <main>
+        {activeTab === 'board' &&
+          (showBoard ? (
+            <ResultsPage
+              results={results}
               loading={loading}
-              currentPin={location.pin}
-              onUpdatePin={(pin) => updateLocation(pin)}
-              onDetectLocation={detectLocation}
-              detectingLocation={detectingLocation}
-              locationError={locationError}
+              error={error}
+              isCached={isCached}
+              lastQuery={lastQuery}
+              onSetAlert={openAlert}
             />
-
-            {showBoard ? (
-              <ResultsPage
-                results={results}
-                loading={loading}
-                error={error}
-                isCached={isCached}
-                lastQuery={lastQuery}
-                onSetAlert={openAlert}
-              />
-            ) : (
-              <HomePage onQuickSearch={(q) => handleSearch(q, location.pin)} />
-            )}
-          </>
-        )}
+          ) : (
+            <HomePage onQuickSearch={quickSearch}>{searchBar}</HomePage>
+          ))}
 
         {activeTab === 'trends' && <HistoryPage />}
 
