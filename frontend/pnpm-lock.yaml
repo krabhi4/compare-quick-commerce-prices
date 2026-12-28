@@ -192,8 +192,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/imbue':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -756,8 +756,8 @@ packages:
   '@fontsource-variable/anek-latin@5.3.1':
     resolution: {integrity: sha512-lDmFd9E4p4hd9d7gB/2MTGTHrXElLiT/uJQ/tVaBCGjA7A95l00i3DusqIStikvd+f7+J3cvwIMEwa1JXT51Yw==}
 
-  '@fontsource-variable/imbue@5.3.1':
-    resolution: {integrity: sha512-sfHpmhFfqpE/fN+A+IReSXkaKQDx9MgT2cyjJjjLmanxnQLweaLqT5FFwOrcUP527WWF4JYGvezBku6khyCHzg==}
+  '@fontsource-variable/imbue@6.0.0':
+    resolution: {integrity: sha512-Pyu9vsSGshvQbfaLOEA0IBNQvKudNN3qDKzFSBpgkEcYk4Ccde//iN2iLQUA6Wp8lIJpC5cnzh5a9ZL0Qqwjww==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -3334,7 +3334,7 @@ snapshots:
 
   '@fontsource-variable/anek-latin@5.3.1': {}
 
-  '@fontsource-variable/imbue@5.3.1': {}
+  '@fontsource-variable/imbue@6.0.0': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
