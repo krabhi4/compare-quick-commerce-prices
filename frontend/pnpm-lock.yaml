@@ -189,8 +189,8 @@ importers:
   .:
     dependencies:
       '@fontsource-variable/anek-latin':
-        specifier: ^6.0.1
-        version: 6.0.1
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource-variable/imbue':
         specifier: ^6.0.2
         version: 6.0.2
@@ -198,8 +198,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1
       lucide-react:
-        specifier: ^1.96.0
-        version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^1.97.0
+        version: 1.97.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -753,8 +753,8 @@ packages:
     resolution: {integrity: sha512-Vj1jF3cPfxg7OAfoI7QnVKLoILlm2JF9pnVHrX8qx7AHMiYWT+NDAA7jChlNgRS4WTLc/fD1lXLmPixluj+3Gg==}
     engines: {node: '>=6.9.0'}
 
-  '@fontsource-variable/anek-latin@6.0.1':
-    resolution: {integrity: sha512-ysir/2O2QJrUzVNodoqs8PBE2kfGS4NYR1kg+umPZckgE7hMoRz9EFwF87oEHzcGM1sPcNdZIlo7ibnw2xGWhw==}
+  '@fontsource-variable/anek-latin@6.0.2':
+    resolution: {integrity: sha512-YEPUntjqx58JLWjWhIjgpalISoYa7hrwB2B8nDzC/c9OPBcc2S00zFG2xAV65XQiIoPlWjDtVNledq/LyHcLBA==}
 
   '@fontsource-variable/imbue@6.0.2':
     resolution: {integrity: sha512-IF5xeJHbmJv7YrlXT9lk+hDscQ1n6+dwirgXTjg/9yLy39kdIF6Sp6rEgN4YedVo+AFqjijrEVXUQc9KlOFnMQ==}
@@ -2121,8 +2121,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.96.0:
-    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
+  lucide-react@1.97.0:
+    resolution: {integrity: sha512-2rQUrjTLA4C1kz0u7cG1TqnO01Ys80NhLFv0USPCGLTRc3O4gUkkYuePkyoxC1dxNpx05OiWggv76Wzm1GG5Pw==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -3329,7 +3329,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@fontsource-variable/anek-latin@6.0.1': {}
+  '@fontsource-variable/anek-latin@6.0.2': {}
 
   '@fontsource-variable/imbue@6.0.2': {}
 
@@ -4424,7 +4424,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1):
+  lucide-react@1.97.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
