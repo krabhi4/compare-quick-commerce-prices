@@ -1,2 +1,2 @@
 overrides:
-  workbox-build>glob: ^14.0.9
+  workbox-build>glob: ^15.0.14
